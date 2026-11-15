@@ -59,7 +59,7 @@ minimo = [p for p in pers if n50[p] == 4]; scende = [p for p in pers if n50[p] =
 assert all(n100[p] >= 4 for p in pers)
 coppia = lambda p: "–".join(nomeEN(p))
 basso = lambda p, d: min(v for v in d[p]["frazioni"] if v >= 0.5)
-NOTA_S1 = ("Persistent by the minimum count (4 of 5 replicas at or above 0.5; in brackets the lowest of the four, with the 50- and 100-ns discards): " + ", ".join(f"{coppia(p)} ({basso(p, a):.2f}, {basso(p, b):.2f})" for p in minimo)
+NOTA_S1 = ("Persistent by the minimum count (4 of 5 replicas at or above 0.5; in parentheses the lowest of the four, with the 50- and 100-ns discards): " + ", ".join(f"{coppia(p)} ({basso(p, a):.2f}, {basso(p, b):.2f})" for p in minimo)
            + ". Persistent in 5 replicas with the 50-ns discard and in 4 with the 100-ns discard: " + ", ".join(coppia(p) for p in scende) + ".")
 F.append("scopo1 4.0 A: " + NOTA_S1)
 EN[-1] = EN[-1].replace("H, heavy chain; L, light chain.", NOTA_S1 + " H, heavy chain; L, light chain.")
@@ -71,6 +71,27 @@ for p in nc:
     righe.append([ra, rf, f"{dmin(x, c, k):.2f}"] + [f"{v:.2f}" for v in a[p]["frazioni"]])
 EN.append("**Table S1 (continued). Pairs not in contact in the crystal at 4.0 Å with occupancy ≥ 0.5 in at least one replica.** None meets the rule for a new contact (≥ 0.5 in at least 4 of 5 replicas).\n\n"
           + md(righe, ["MrkA", "Fab", "Crystal distance (Å)", "Replica 1", "2", "3", "4", "5"]))
+# ---------------- Tabella S1 (continua 2), aggiunta il 15 nov 2026 (lettura di completezza, punto B2, approvata dal revisore):
+# esito per coppia a 3.5 e 5.0 A con i due scarti; coppie del cristallo a quella soglia e, fuori dal cristallo, solo i contatti nuovi
+righe = []; diversi = []
+for cut in ("3.5", "5.0"):
+    A_, B_ = s1["risultati"][cut]["50"]["coppie"], s1["risultati"][cut]["100"]["coppie"]
+    es = lambda D, p: D[p]["esito"] if p in D else "senza esito"
+    sel = [p for p in set(A_) | set(B_) if (A_.get(p) or B_.get(p))["cristallo"] or "nuovo" in (es(A_, p), es(B_, p))]
+    for p in sorted(sel, key=chiave):
+        assert p in A_ and p in B_, (cut, p)
+        ea, eb = es(A_, p), es(B_, p); ra, rf = nomeEN(p); x, c, k = chiave(p)
+        if ea != eb: diversi.append((cut, p))
+        esito = ES[ea] if ea == eb else f"not robust: {ES[ea]} with the 50-ns discard, {ES[eb]} with the 100-ns discard"
+        righe.append([cut, ra, rf, f"{dmin(x, c, k):.2f}"] + [f"{v:.2f}" for v in A_[p]["frazioni"]] + [esito])
+    F.append(f"scopo1 {cut} A per coppia (Tabella S1 continua 2): coppie del cristallo {sum(A_[p]['cristallo'] for p in sel)}; righe {sum(r[0] == cut for r in righe)}; non persistenti: "
+             + "; ".join(f"{r[1]}–{r[2]} ({r[3]} A) {r[-1]}" for r in righe if r[0] == cut and r[-1] != "persistent"))
+assert len(diversi) == 1, diversi      # la didascalia dice che i due scarti concordano tranne una coppia
+EN.append("**Table S1 (continued 2). Outcomes of the crystal contacts at 3.5 and 5.0 Å, and of the new contact at 5.0 Å.** The sensitivity checks of Table 2, pair by pair. "
+          "Fraction of frames (50–500 ns) with any two heavy atoms of the pair within the cutoff. Crystal distance: minimum heavy-atom distance in the completed model. "
+          "Outcomes with the 50- and 100-ns discards, which agree except for the pair marked not robust. A pair absent from the crystal at a cutoff is listed only if it met the rule for a new contact. "
+          "H, heavy chain; L, light chain.\n\n"
+          + md(righe, ["Cutoff (Å)", "MrkA", "Fab", "Crystal distance (Å)", "Replica 1", "2", "3", "4", "5", "Outcome"]))
 from collections import Counter
 for cut in ("3.5", "4.0", "5.0"):
     A_, B_ = s1["risultati"][cut]["50"]["coppie"], s1["risultati"][cut]["100"]["coppie"]
@@ -108,7 +129,7 @@ for mis, ramo in (("Core-fitted (registered)", s2), ("Self-fitted (post hoc)", s
             righe.append([mis, sc, et, f"{P['soglie'][nome]:.2f}", g, l, c, ES[P["esiti"][nome]]])
         F.append(f"scopo2 {mis} scarto {sc}: " + "; ".join(f"{n} soglia {P['soglie'][n]:.3f} ge0.5 {cn[n][0]} le0.05 {cn[n][1]} cicli {cn[n][2]} esito {P['esiti'][n]}" for n in P["soglie"]))
         F.append(f"scopo2 {mis} scarto {sc}: P95 per replica del complesso " + ", ".join(f"{P['soglia_per_replica'][r]:.2f}" for r in CR) + "; RMSD medio complesso " + ", ".join(f"{P['complesso_media'][r]:.2f}" for r in CR))
-EN.append("**Table S2. Bound envelope of the epitope and counts over the ten free replicas.** Envelope: percentile of the epitope backbone RMSD from the crystal in the complex. Counts: free replicas with a fraction of frames inside the envelope ≥ 0.5 (8 required for \"populated\"), ≤ 0.05 (8 required for \"not populated\"), and with at least one exit and re-entry (5 required). The pooled 95th percentile is the envelope of the criteria; the other four definitions are the sensitivity checks fixed with them. Free MrkA window: discard to 1000 ns. Self-fitted values pending confirmation on the workstation.\n\n"
+EN.append("**Table S2. Bound envelope of the epitope and counts over the ten free replicas.** Envelope: percentile of the epitope backbone RMSD from the crystal in the complex. Counts: free replicas with a fraction of frames inside the envelope ≥ 0.5 (8 required for \"populated\"), ≤ 0.05 (8 required for \"not populated\"), and with at least one exit and re-entry (5 required). The pooled 95th percentile is the envelope of the criteria; the other four definitions are the sensitivity checks fixed with them. Free MrkA window: discard to 1000 ns. Self-fitted values [to be confirmed on the workstation].\n\n"
           + md(righe, ["Measure", "Discard (ns)", "Envelope definition", "Envelope (Å)", "≥ 0.5", "≤ 0.05", "Exit and re-entry", "Outcome"]))
 righe = []; righeIT = []
 P1, P2 = s2["per_scarto"]["50"], s2["secondaria"]["per_scarto"]["50"]
@@ -117,7 +138,7 @@ for i, r in enumerate(FR, 1):
     righe.append([i, f"{x['rmsd_media']:.2f}", f"{x['P95']['frazione']:.2f}", x["P95"]["uscite"], x["P95"]["rientri"],
                   f"{y['rmsd_media']:.2f}", f"{y['P95']['frazione']:.2f}", y["P95"]["uscite"], y["P95"]["rientri"]])
     righeIT.append([r, f"{x['P95']['frazione']:.2f}", x["P95"]["rientri"], f"{y['P95']['frazione']:.2f}", y["P95"]["rientri"]])
-EN.append("**Table S2 (continued). Free replicas, 50–1000 ns, pooled 95th-percentile envelope** (core-fitted 3.88 Å; self-fitted 1.54 Å). Mean RMSD in Å; fraction of frames inside the envelope; exits and re-entries counted with a persistence of at least 1 ns.\n\n"
+EN.append("**Table S2 (continued). Free replicas, 50–1000 ns, pooled 95th-percentile envelope** (core-fitted 3.88 Å; self-fitted 1.54 Å). Mean RMSD in Å; fraction of frames inside the envelope; exits and re-entries counted with a persistence of at least 1 ns. Self-fitted values [to be confirmed on the workstation].\n\n"
           + md(righe, ["Free replica", "Core-fitted: mean RMSD", "fraction inside", "exits", "re-entries", "Self-fitted: mean RMSD", "fraction inside", "exits", "re-entries"]))
 IT.append("**Scopo 2, repliche del libero (50–1000 ns, soglia P95):** frazione dei fotogrammi dentro l'involucro e rientri (cicli).\n\n"
           + md(righeIT, ["Replica", "Primaria: frazione (3.88 Å)", "cicli", "Secondaria: frazione (1.54 Å)", "cicli"]))
@@ -181,7 +202,7 @@ for i, r in enumerate(CR, 1):
     righe.append([i, f"{p['rot_fv']:.0f}", f"{f['rot_fv']['media']:.0f} ({f['rot_fv']['min']:.0f}–{f['rot_fv']['max']:.0f})", f"{f['tip_fv']['media']:.2f}", f"{f['tip_core']['media']:.2f}",
                   f"{f['epi_epi']['media']:.2f}", f"{f['epi_core']['media']:.2f}", f"{x['corr_epi_core_rot']:.2f}"])
 e = cer["equil_s4"]
-EN.append("**Table S5. Orientation of the Fv relative to the MrkA core in the complex (descriptive; pending confirmation on the workstation).** Rotation of the Fv (221 Cα atoms, built residues excluded) after superposition on the MrkA core, relative to the crystal: first production frame, and mean (minimum–maximum) over 50–500 ns, one frame per ns. RMSD from the crystal (Å, mean over 50–500 ns) of the hairpin tip (Cα of residues 90–93) after fitting on the Fv or on the core, and of the epitope backbone after fitting on itself or on the core. r: Pearson correlation between the core-fitted epitope RMSD and the rotation over the frames of each replica (one per ns, 50–500 ns); descriptive, because frames within a replica are not independent. "
+EN.append("**Table S5. Orientation of the Fv relative to the MrkA core in the complex (descriptive, post hoc, added on 6 Nov 2026) [to be confirmed on the workstation].** Rotation of the Fv (221 Cα atoms, built residues excluded) after superposition on the MrkA core, relative to the crystal: first production frame, and mean (minimum–maximum) over 50–500 ns, one frame per ns. RMSD from the crystal (Å, mean over 50–500 ns) of the hairpin tip (Cα of residues 90–93) after fitting on the Fv or on the core, and of the epitope backbone after fitting on itself or on the core. r: Pearson correlation between the core-fitted epitope RMSD and the rotation over the frames of each replica (one per ns, 50–500 ns); descriptive, because frames within a replica are not independent. "
           f"At the end of the restrained equilibration the rotation was {e['rot_fv']:.1f}° and the core-fitted epitope RMSD {e['epi_core']:.2f} Å.\n\n"
           + md(righe, ["Complex replica", "Rotation, first frame (°)", "Rotation, 50–500 ns (°)", "Tip, Fv fit", "Tip, core fit", "Epitope, self fit", "Epitope, core fit", "r"]))
 fin = lambda k, q="media": [cer["repliche"][r]["finestra"][k][q] for r in CR]
@@ -218,7 +239,7 @@ if DESC:
              + f"; cicli nella sola finestra 500-1000 ns: primaria {d10['prim_50']['cicli_500_1000']}, secondaria {d10['sec_50']['cicli_500_1000']}")
     EN.append("**Table S2 (continued 2). Free replicas with at least one exit and re-entry against the persistence required for an exit or a re-entry (post hoc, 12 Nov 2026).** "
               "Pooled 95th-percentile envelope. The registered persistence is 1.0 ns. Inside: replicas with a fraction of frames inside the envelope ≥ 0.5, which does not depend on the persistence. "
-              "With 8 or more replicas inside, 5 or more replicas with a cycle read as populated and fewer than 5 as indistinguishable from memory of the starting structure. Self-fitted values pending confirmation on the workstation.\n\n"
+              "With 8 or more replicas inside, 5 or more replicas with a cycle read as populated and fewer than 5 as indistinguishable from memory of the starting structure. Self-fitted values [to be confirmed on the workstation].\n\n"
               + md(righe, ["Measure", "Discard (ns)", "Inside"] + [p + " ns" + (" (registered)" if p == "1.0" else "") for p in perm]))
     # S4 (continua): RMSF del libero oltre la durata confermativa
     righe = []
@@ -229,7 +250,7 @@ if DESC:
                 assert max(abs(x - s3["per_scarto"]["50"]["segmenti"][seg]["libero"][r]) for x, r in zip(v, FR)) < 1e-6
             righe.append([seg.replace("-", "–"), fin.replace("-", "–"), ", ".join(f"{x:.2f}" for x in v), f"{np.mean(v):.2f} ± {np.std(v, ddof=1):.2f}", f"{min(v):.2f}–{max(v):.2f}"])
             F.append(f"RMSF libero {seg} {fin}: media {np.mean(v):.3f} DS {np.std(v, ddof=1):.3f} min {min(v):.2f} max {max(v):.2f}")
-    EN.append("**Table S4 (continued). Mean Cα RMSF of the two segments in free MrkA beyond the first 500 ns (Å).** A descriptive analysis planned in the criteria, without a test: the complex has no data beyond 500 ns. "
+    EN.append("**Table S4 (continued). Mean Cα RMSF of the two segments in free MrkA beyond the first 500 ns (Å).** A descriptive analysis planned in the criteria and run on 12 Nov 2026, after the outcomes, without a test: the complex has no data beyond 500 ns. "
               "The window 550–1000 ns has the same length as the window of the comparison (50–500 ns). Free replicas 1–10, in order; mean ± SD and range over replicas.\n\n"
               + md(righe, ["Segment", "Window (ns)", "Free MrkA, per replica", "Mean ± SD", "Range"]))
     F.append("rilevabile (A): " + ", ".join(f"{k} {v:.3f}" for k, v in d11["rilevabile"].items()))
